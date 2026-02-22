@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consent Bridge Test</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 16px; background: #f0f2f5; color: #333; }
+        h2 { font-size: 18px; margin-bottom: 12px; }
+        .card { background: white; border-radius: 12px; padding: 16px; margin: 10px 0; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .card h3 { font-size: 14px; color: #666; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        button {
+            background: #6200EE; color: white; border: none; padding: 10px 16px;
+            border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+            transition: opacity 0.15s;
+        }
+        button:active { opacity: 0.7; }
+        button.secondary { background: white; color: #6200EE; border: 2px solid #6200EE; }
+        button.accent { background: #00C853; }
+        button.large {
+            width: 100%; padding: 14px; font-size: 15px; border-radius: 10px;
+            background: linear-gradient(135deg, #6200EE, #9C27B0);
+        }
+        #status-badge {
+            display: inline-block; padding: 4px 12px; border-radius: 20px;
+            font-size: 12px; font-weight: 700; text-transform: uppercase;
+        }
+        .status-unknown { background: #FFF3E0; color: #E65100; }
+        .status-accepted { background: #E8F5E9; color: #2E7D32; }
+        .status-rejected { background: #FFEBEE; color: #C62828; }
+        .status-partial { background: #E3F2FD; color: #1565C0; }
+        #output {
+            font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px;
+            white-space: pre-wrap; background: #1a1a2e; color: #4ade80;
+            padding: 12px; border-radius: 8px; max-height: 180px; overflow-y: auto;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <h2>__duckcmp Bridge Test</h2>
+
+    <div class="card">
+        <h3>Open Native Dialog</h3>
+        <button class="large" onclick="openDialog()">Show Consent Dialog</button>
+    </div>
+
+    <div class="card">
+        <h3>Status</h3>
+        <span id="status-badge" class="status-unknown">UNKNOWN</span>
+    </div>
+
+    <div class="card">
+        <h3>Read Consent</h3>
+        <div class="btn-row">
+            <button onclick="readConsent()">Get Full Consent</button>
+            <button onclick="readStatus()">Get Status</button>
+            <button onclick="checkCategory(2)">Has Analytics?</button>
+            <button onclick="checkCategory(3)">Has Advertising?</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Write Consent (from JS)</h3>
+        <div class="btn-row">
+            <button class="accent" onclick="acceptAll()">Accept All</button>
+            <button class="secondary" onclick="rejectAll()">Reject All</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Console</h3>
+        <div id="output">Waiting for __duckcmp bridge...</div>
+    </div>
+
+    <script>
+        function log(msg) {
+            var el = document.getElementById('output');
+            el.textContent += '\n> ' + msg;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function updateStatusBadge() {
+            if (!window.__duckcmp) return;
+            var status = window.__duckcmp.getStatus();
+            var badge = document.getElementById('status-badge');
+            badge.textContent = status;
+            badge.className = 'status-' + status.toLowerCase();
+        }
+
+        function readConsent() {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            var result = JSON.parse(window.__duckcmp.getConsent());
+            log('Status: ' + result.status);
+            if (result.categories) {
+                result.categories.forEach(function(c) {
+                    log('  ' + c.name + ' (id:' + c.id + '): ' + (c.consent ? 'YES' : 'NO'));
+                });
+            }
+            updateStatusBadge();
+        }
+
+        function readStatus() {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            var s = window.__duckcmp.getStatus();
+            log('Status: ' + s);
+            updateStatusBadge();
+        }
+
+        function checkCategory(id) {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            log('hasConsent(' + id + '): ' + window.__duckcmp.hasConsent(id));
+        }
+
+        function acceptAll() {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            window.__duckcmp.setConsent(JSON.stringify({
+                categories: [
+                    {id: 1, consent: true},
+                    {id: 2, consent: true},
+                    {id: 3, consent: true},
+                    {id: 4, consent: true}
+                ]
+            }));
+            log('setConsent: accepted all');
+            setTimeout(updateStatusBadge, 200);
+        }
+
+        function rejectAll() {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            window.__duckcmp.setConsent(JSON.stringify({
+                categories: [
+                    {id: 1, consent: true},
+                    {id: 2, consent: false},
+                    {id: 3, consent: false},
+                    {id: 4, consent: false}
+                ]
+            }));
+            log('setConsent: rejected all (except required)');
+            setTimeout(updateStatusBadge, 200);
+        }
+
+        function openDialog() {
+            if (!window.__duckcmp) { log('Bridge not available'); return; }
+            window.__duckcmp.showConsentDialog();
+            log('showConsentDialog() called');
+        }
+
+        // Listen for native consent changes
+        function waitForBridge() {
+            if (window.__duckcmp) {
+                log('Bridge connected!');
+                window.__duckcmp.onConsentChanged = function(state) {
+                    log('onConsentChanged: ' + state.status);
+                    updateStatusBadge();
+                };
+                updateStatusBadge();
+                readConsent();
+            } else {
+                setTimeout(waitForBridge, 100);
+            }
+        }
+        waitForBridge();
+    </script>
+</body>
+</html>

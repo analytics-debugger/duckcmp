@@ -1,0 +1,1 @@
+# Consent SDK proguard rules

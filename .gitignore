@@ -1,0 +1,31 @@
+# Android
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# iOS
+ios/SampleApp/SampleApp.xcodeproj/
+ios/**/.build/
+ios/**/DerivedData/
+*.xcuserdata
+*.xcworkspace
+
+# General
+.DS_Store
+*.swp
+*.swo
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+*.ipr
+.vscode/
+
+# Public site
+public_site/
+
+
